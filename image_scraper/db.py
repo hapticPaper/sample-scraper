@@ -52,6 +52,12 @@ class Database:
         self._path = path
         self._conn: aiosqlite.Connection | None = None
 
+    @property
+    def conn(self) -> aiosqlite.Connection:
+        if self._conn is None:
+            raise RuntimeError("Database.init() has not been called")
+        return self._conn
+
     async def init(self):
         self._conn = await aiosqlite.connect(self._path)
         await self._conn.execute(CREATE_IMAGES)
@@ -63,7 +69,7 @@ class Database:
             await self._conn.close()
 
     async def upsert_results(self, results: list[ImageResult]) -> None:
-        await self._conn.executemany(
+        await self.conn.executemany(
             UPSERT_IMAGE,
             [
                 (
@@ -74,10 +80,10 @@ class Database:
                 for r in results
             ],
         )
-        await self._conn.commit()
+        await self.conn.commit()
 
     async def fetch_results(self, category: str) -> list[ImageResult]:
-        async with self._conn.execute(
+        async with self.conn.execute(
             "SELECT id, category, detail_url, thumbnail_url, title, photographer, collection, scraped_at "
             "FROM images WHERE category = ?",
             (category,),
@@ -94,11 +100,11 @@ class Database:
 
     async def update_cache(self, category: str, page_count: int) -> None:
         now = datetime.now(timezone.utc).isoformat()
-        await self._conn.execute(UPSERT_CACHE, (category, now, page_count))
-        await self._conn.commit()
+        await self.conn.execute(UPSERT_CACHE, (category, now, page_count))
+        await self.conn.commit()
 
     async def get_cache(self, category: str) -> Optional[SearchCache]:
-        async with self._conn.execute(
+        async with self.conn.execute(
             "SELECT category, last_scraped, page_count FROM search_cache WHERE category = ?",
             (category,),
         ) as cur:
