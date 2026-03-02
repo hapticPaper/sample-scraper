@@ -3,7 +3,7 @@ import asyncio
 from datetime import datetime, timezone
 from urllib.parse import quote_plus
 from bs4 import BeautifulSoup
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError
 from image_scraper.models import ImageResult
 
 BASE_URL = "https://www.gettyimages.com/search/2/image-film"
@@ -44,13 +44,23 @@ def _parse_results(html: str, category: str) -> list[ImageResult]:
         if img_tag:
             thumbnail_url = img_tag.get("src") or img_tag.get("data-src") or ""
 
-        title_tag = article.select_one("[class*='AssetCaption'], figcaption, [class*='caption']")
+        title_tag = (
+            article.select_one("[class*='AssetCaption']")
+            or article.select_one("figcaption")
+            or article.select_one("[class*='caption']")
+        )
         title = title_tag.get_text(strip=True) if title_tag else None
 
-        photographer_tag = article.select_one("[class*='AssetContributor'], [class*='contributor']")
+        photographer_tag = (
+            article.select_one("[class*='AssetContributor']")
+            or article.select_one("[class*='contributor']")
+        )
         photographer = photographer_tag.get_text(strip=True) if photographer_tag else None
 
-        collection_tag = article.select_one("[class*='AssetCollection'], [class*='collection']")
+        collection_tag = (
+            article.select_one("[class*='AssetCollection']")
+            or article.select_one("[class*='collection']")
+        )
         collection = collection_tag.get_text(strip=True) if collection_tag else None
 
         if not detail_url or not thumbnail_url:
@@ -82,14 +92,15 @@ async def _scrape_page(query: str, page_num: int) -> list[ImageResult]:
             )
         )
         page = await context.new_page()
-        await page.goto(url, wait_until="networkidle", timeout=30_000)
-        # Wait for at least one image article to appear
         try:
-            await page.wait_for_selector("article[data-id]", timeout=15_000)
-        except Exception:
-            pass  # Parse whatever rendered; empty result is handled upstream
-        html = await page.content()
-        await browser.close()
+            await page.goto(url, wait_until="networkidle", timeout=30_000)
+            try:
+                await page.wait_for_selector("article[data-id]", timeout=15_000)
+            except PlaywrightTimeoutError:
+                pass  # Parse whatever rendered; empty result returned if nothing loaded
+            html = await page.content()
+        finally:
+            await browser.close()
 
     return _parse_results(html, query)
 
