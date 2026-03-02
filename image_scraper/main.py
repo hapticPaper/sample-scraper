@@ -1,8 +1,8 @@
 # image_scraper/main.py
-from typing import Any
 import uvicorn
 from fastapi import FastAPI, Query
 from image_scraper.db import Database
+from image_scraper.models import ImageResult
 from image_scraper.scraper import scrape_pages
 
 DB_PATH = "getty_cache.db"
@@ -15,7 +15,7 @@ def create_app(db_path: str = DB_PATH) -> FastAPI:
     async def get_images(
         category: str = Query(..., description="Getty Images search phrase"),
         pages: int = Query(1, ge=1, description="Number of result pages to scrape"),
-    ) -> list[dict[str, Any]]:
+    ) -> list[ImageResult]:
         db = Database(db_path)
         await db.init()
         try:
@@ -24,8 +24,7 @@ def create_app(db_path: str = DB_PATH) -> FastAPI:
                 results = await scrape_pages(category, n_pages=pages)
                 await db.upsert_results(results)
                 await db.update_cache(category, page_count=pages)
-            rows = await db.fetch_results(category)
-            return [r.model_dump(mode="json") for r in rows]
+            return await db.fetch_results(category)
         finally:
             await db.close()
 
