@@ -1,7 +1,7 @@
 # image_scraper/models.py
 from datetime import datetime, timezone, timedelta
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 CACHE_TTL_DAYS = 5
 
@@ -21,8 +21,7 @@ class ImageResult(BaseModel):
     collection: Optional[str] = None
     scraped_at: datetime
 
-    class Config:
-        frozen = True
+    model_config = ConfigDict(frozen=True)
 
 
 class SearchCache(BaseModel):
