@@ -1,0 +1,12 @@
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+**/__pycache__/**
+getty_cache.db
+tests/example.spec.ts
+.vscode/settings.json
